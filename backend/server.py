@@ -269,6 +269,123 @@ async def update_profile(
 
 # ================== BOOK ROUTES ==================
 
+# ISBN Lookup Response Model
+class ISBNLookupResponse(BaseModel):
+    found: bool
+    title: Optional[str] = None
+    author: Optional[str] = None
+    isbn: Optional[str] = None
+    publicationYear: Optional[int] = None
+    coverUrl: Optional[str] = None
+    description: Optional[str] = None
+    tags: List[str] = []
+
+@api_router.get("/books/lookup/{isbn}", response_model=ISBNLookupResponse)
+async def lookup_book_by_isbn(isbn: str, current_user: dict = Depends(get_current_user)):
+    """Lookup book metadata from Open Library API by ISBN"""
+    # Clean the ISBN (remove dashes and spaces)
+    clean_isbn = isbn.replace("-", "").replace(" ", "").strip()
+    
+    if not clean_isbn:
+        raise HTTPException(status_code=400, detail="Invalid ISBN")
+    
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            # Try Open Library API
+            response = await client.get(
+                f"https://openlibrary.org/api/books?bibkeys=ISBN:{clean_isbn}&format=json&jscmd=data"
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                key = f"ISBN:{clean_isbn}"
+                
+                if key in data:
+                    book_data = data[key]
+                    
+                    # Extract authors
+                    authors = book_data.get("authors", [])
+                    author_names = ", ".join([a.get("name", "") for a in authors]) if authors else None
+                    
+                    # Extract publication year
+                    pub_year = None
+                    publish_date = book_data.get("publish_date", "")
+                    if publish_date:
+                        # Try to extract year from various formats
+                        import re
+                        year_match = re.search(r'\b(19|20)\d{2}\b', publish_date)
+                        if year_match:
+                            pub_year = int(year_match.group())
+                    
+                    # Get cover URL
+                    cover_url = None
+                    cover = book_data.get("cover", {})
+                    if cover:
+                        cover_url = cover.get("large") or cover.get("medium") or cover.get("small")
+                    
+                    # Get subjects/tags
+                    subjects = book_data.get("subjects", [])
+                    tags = [s.get("name", "") for s in subjects[:5]] if subjects else []
+                    
+                    return ISBNLookupResponse(
+                        found=True,
+                        title=book_data.get("title"),
+                        author=author_names,
+                        isbn=clean_isbn,
+                        publicationYear=pub_year,
+                        coverUrl=cover_url,
+                        description=None,  # Open Library doesn't include description in this endpoint
+                        tags=tags
+                    )
+            
+            # If not found in Open Library, try the works API for more details
+            works_response = await client.get(f"https://openlibrary.org/isbn/{clean_isbn}.json")
+            
+            if works_response.status_code == 200:
+                works_data = works_response.json()
+                
+                # Get author details
+                author_name = None
+                author_keys = works_data.get("authors", [])
+                if author_keys:
+                    author_key = author_keys[0].get("key", "")
+                    if author_key:
+                        author_response = await client.get(f"https://openlibrary.org{author_key}.json")
+                        if author_response.status_code == 200:
+                            author_data = author_response.json()
+                            author_name = author_data.get("name")
+                
+                # Get cover
+                covers = works_data.get("covers", [])
+                cover_url = f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg" if covers else None
+                
+                # Extract year from publish_date
+                pub_year = None
+                publish_date = works_data.get("publish_date", "")
+                if publish_date:
+                    import re
+                    year_match = re.search(r'\b(19|20)\d{2}\b', publish_date)
+                    if year_match:
+                        pub_year = int(year_match.group())
+                
+                return ISBNLookupResponse(
+                    found=True,
+                    title=works_data.get("title"),
+                    author=author_name,
+                    isbn=clean_isbn,
+                    publicationYear=pub_year,
+                    coverUrl=cover_url,
+                    description=None,
+                    tags=[]
+                )
+                
+    except httpx.TimeoutException:
+        logger.warning(f"Timeout looking up ISBN: {isbn}")
+    except Exception as e:
+        logger.error(f"Error looking up ISBN {isbn}: {str(e)}")
+    
+    return ISBNLookupResponse(found=False, isbn=clean_isbn)
+
 @api_router.post("/books", response_model=BookResponse)
 async def create_book(book_data: BookCreate, current_user: dict = Depends(get_current_user)):
     # Check for duplicates by ISBN first
