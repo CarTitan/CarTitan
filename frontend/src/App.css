@@ -56,10 +56,19 @@
   background: linear-gradient(to top, #020617 0%, rgba(2, 6, 23, 0.9) 50%, transparent 100%);
   transform: translateY(8px);
   transition: transform 0.3s ease;
+  z-index: 10;
+  pointer-events: none;
 }
 
-.book-card:hover .book-card-content {
+.book-card:hover .book-card-content,
+.group:hover .book-card-content {
   transform: translateY(0);
+  pointer-events: auto;
+}
+
+.book-card-content a,
+.book-card-content button {
+  pointer-events: auto;
 }
 
 /* Star rating */
