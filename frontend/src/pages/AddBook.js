@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { StatusDropdown } from '../components/StatusDropdown';
-import { Search, Plus, BookOpen, Loader2, Check, X } from 'lucide-react';
+import { Search, Plus, BookOpen, Loader2, Check, X, Barcode, Sparkles } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
@@ -14,13 +14,18 @@ export default function AddBook() {
   const { api } = useAuth();
   const navigate = useNavigate();
   
-  const [mode, setMode] = useState('search'); // 'search' or 'manual'
+  const [mode, setMode] = useState('search'); // 'search', 'manual', or 'isbn'
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState('WANT_TO_READ');
   const [adding, setAdding] = useState(false);
+  
+  // ISBN lookup
+  const [isbnInput, setIsbnInput] = useState('');
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupResult, setLookupResult] = useState(null);
   
   // Manual entry form
   const [manualForm, setManualForm] = useState({
@@ -61,6 +66,81 @@ export default function AddBook() {
     
     return () => clearTimeout(debounce);
   }, [searchQuery, searchBooks]);
+
+  const handleIsbnLookup = async () => {
+    if (!isbnInput.trim()) {
+      toast.error('Please enter an ISBN');
+      return;
+    }
+    
+    setLookingUp(true);
+    setLookupResult(null);
+    
+    try {
+      const response = await api().get(`/books/lookup/${encodeURIComponent(isbnInput.trim())}`);
+      
+      if (response.data.found) {
+        setLookupResult(response.data);
+        toast.success('Book found! Review the details below.');
+      } else {
+        toast.error('No book found with this ISBN. Try entering details manually.');
+        setLookupResult({ found: false });
+      }
+    } catch (error) {
+      console.error('ISBN lookup failed:', error);
+      toast.error('Failed to lookup ISBN. Please try again or enter details manually.');
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const handleAddLookupResult = async () => {
+    if (!lookupResult || !lookupResult.found) return;
+    
+    setAdding(true);
+    try {
+      // First create the book
+      const bookResponse = await api().post('/books', {
+        title: lookupResult.title,
+        author: lookupResult.author,
+        isbn: lookupResult.isbn,
+        publicationYear: lookupResult.publicationYear,
+        coverUrl: lookupResult.coverUrl,
+        description: lookupResult.description,
+        tags: lookupResult.tags || []
+      });
+      
+      // Then add to shelf
+      await api().post('/shelf', {
+        bookId: bookResponse.data.id,
+        status: selectedStatus
+      });
+      
+      toast.success(`"${lookupResult.title}" added to your shelf!`);
+      navigate('/dashboard');
+    } catch (error) {
+      const message = error.response?.data?.detail || 'Failed to add book';
+      toast.error(message);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleUseForManual = () => {
+    if (!lookupResult) return;
+    
+    setManualForm({
+      title: lookupResult.title || '',
+      author: lookupResult.author || '',
+      isbn: lookupResult.isbn || '',
+      publicationYear: lookupResult.publicationYear?.toString() || '',
+      coverUrl: lookupResult.coverUrl || '',
+      description: lookupResult.description || '',
+      tags: lookupResult.tags?.join(', ') || ''
+    });
+    setMode('manual');
+    toast.info('Book details copied to form. You can edit them before saving.');
+  };
 
   const handleAddExistingBook = async (book) => {
     setAdding(true);
@@ -128,12 +208,12 @@ export default function AddBook() {
               Add Book
             </h1>
             <p className="text-slate-400">
-              Search our catalog or add a new book manually
+              Search our catalog, lookup by ISBN, or add manually
             </p>
           </div>
 
           {/* Mode Toggle */}
-          <div className="flex gap-2 mb-8">
+          <div className="flex flex-wrap gap-2 mb-8">
             <Button
               variant={mode === 'search' ? 'default' : 'outline'}
               onClick={() => setMode('search')}
@@ -144,6 +224,17 @@ export default function AddBook() {
             >
               <Search size={18} className="mr-2" />
               Search Catalog
+            </Button>
+            <Button
+              variant={mode === 'isbn' ? 'default' : 'outline'}
+              onClick={() => { setMode('isbn'); setLookupResult(null); }}
+              className={mode === 'isbn' 
+                ? 'bg-teal-500 text-slate-950 hover:bg-teal-400' 
+                : 'border-slate-700 text-slate-300 hover:bg-slate-800'}
+              data-testid="mode-isbn"
+            >
+              <Barcode size={18} className="mr-2" />
+              ISBN Lookup
             </Button>
             <Button
               variant={mode === 'manual' ? 'default' : 'outline'}
@@ -163,6 +254,160 @@ export default function AddBook() {
             <Label className="text-slate-300 mb-2 block">Add to shelf as:</Label>
             <StatusDropdown value={selectedStatus} onChange={setSelectedStatus} />
           </div>
+
+          {/* ISBN Lookup Mode */}
+          {mode === 'isbn' && (
+            <div className="space-y-6">
+              <div className="p-6 rounded-xl bg-slate-900/50 border border-slate-800">
+                <div className="flex items-center gap-2 mb-4">
+                  <Sparkles size={20} className="text-teal-400" />
+                  <h3 className="font-serif text-lg font-bold text-slate-100">Auto-fill by ISBN</h3>
+                </div>
+                <p className="text-sm text-slate-400 mb-4">
+                  Enter a book's ISBN and we'll automatically fetch title, author, cover, and more from Open Library.
+                </p>
+                
+                <div className="flex gap-3">
+                  <div className="relative flex-1">
+                    <Barcode size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Input
+                      type="text"
+                      placeholder="Enter ISBN (e.g., 978-0-14-028329-7)"
+                      value={isbnInput}
+                      onChange={(e) => setIsbnInput(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleIsbnLookup()}
+                      className="pl-10 bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-teal-500"
+                      data-testid="isbn-input"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleIsbnLookup}
+                    disabled={lookingUp}
+                    className="bg-teal-500 text-slate-950 hover:bg-teal-400"
+                    data-testid="isbn-lookup-btn"
+                  >
+                    {lookingUp ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : (
+                      <>
+                        <Search size={18} className="mr-2" />
+                        Lookup
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Lookup Result */}
+              {lookupResult && lookupResult.found && (
+                <div className="p-6 rounded-xl bg-teal-500/10 border border-teal-500/30 animate-fadeIn" data-testid="isbn-result">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Check size={20} className="text-teal-400" />
+                    <h3 className="font-serif text-lg font-bold text-slate-100">Book Found!</h3>
+                  </div>
+                  
+                  <div className="flex gap-6">
+                    {/* Cover */}
+                    <div className="w-32 h-48 bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+                      {lookupResult.coverUrl ? (
+                        <img 
+                          src={lookupResult.coverUrl} 
+                          alt={lookupResult.title} 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <BookOpen size={32} className="text-slate-600" />
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Details */}
+                    <div className="flex-1 space-y-3">
+                      <div>
+                        <h4 className="font-serif text-xl font-bold text-slate-100">{lookupResult.title}</h4>
+                        <p className="text-slate-400">{lookupResult.author}</p>
+                      </div>
+                      
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        {lookupResult.publicationYear && (
+                          <span className="font-mono text-slate-500">
+                            Published: {lookupResult.publicationYear}
+                          </span>
+                        )}
+                        {lookupResult.isbn && (
+                          <span className="font-mono text-slate-500">
+                            ISBN: {lookupResult.isbn}
+                          </span>
+                        )}
+                      </div>
+                      
+                      {lookupResult.tags && lookupResult.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {lookupResult.tags.map((tag, i) => (
+                            <span 
+                              key={i}
+                              className="px-2 py-1 rounded-full bg-slate-800 text-slate-300 text-xs"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-3 mt-6">
+                    <Button
+                      onClick={handleAddLookupResult}
+                      disabled={adding}
+                      className="flex-1 bg-teal-500 text-slate-950 hover:bg-teal-400 rounded-full"
+                      data-testid="add-isbn-result"
+                    >
+                      {adding ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : (
+                        <>
+                          <Plus size={18} className="mr-2" />
+                          Add to Shelf
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleUseForManual}
+                      className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                      data-testid="edit-isbn-result"
+                    >
+                      Edit Details
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Not Found */}
+              {lookupResult && !lookupResult.found && (
+                <div className="p-6 rounded-xl bg-orange-500/10 border border-orange-500/30 text-center" data-testid="isbn-not-found">
+                  <X size={32} className="mx-auto text-orange-400 mb-3" />
+                  <h3 className="font-serif text-lg font-bold text-slate-100 mb-2">Book Not Found</h3>
+                  <p className="text-slate-400 mb-4">
+                    We couldn't find a book with ISBN "{isbnInput}". Try a different ISBN or add the book manually.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setMode('manual');
+                      setManualForm(prev => ({ ...prev, isbn: isbnInput }));
+                    }}
+                    className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                  >
+                    <Plus size={18} className="mr-2" />
+                    Add Manually
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Search Mode */}
           {mode === 'search' && (
@@ -249,17 +494,30 @@ export default function AddBook() {
               {!searching && searchQuery.length >= 2 && searchResults.length === 0 && (
                 <div className="text-center py-8">
                   <p className="text-slate-400 mb-4">No books found matching "{searchQuery}"</p>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setMode('manual');
-                      setManualForm(prev => ({ ...prev, title: searchQuery }));
-                    }}
-                    className="border-slate-700 text-slate-300 hover:bg-slate-800"
-                  >
-                    <Plus size={18} className="mr-2" />
-                    Add it manually
-                  </Button>
+                  <div className="flex justify-center gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setMode('isbn');
+                        setIsbnInput(searchQuery);
+                      }}
+                      className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                    >
+                      <Barcode size={18} className="mr-2" />
+                      Try ISBN Lookup
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setMode('manual');
+                        setManualForm(prev => ({ ...prev, title: searchQuery }));
+                      }}
+                      className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                    >
+                      <Plus size={18} className="mr-2" />
+                      Add Manually
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
