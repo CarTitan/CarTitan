@@ -74,6 +74,7 @@ Build BookShelf Hub - A personal reading tracker web app where users can:
 - [x] Protected routes
 - [x] Toast notifications
 - [x] Responsive design
+- [x] **ISBN Lookup via Open Library API** - Auto-fills title, author, cover, year, and tags
 
 ## Next Tasks (Phase 2)
 - [ ] Public profiles (share shelf)
