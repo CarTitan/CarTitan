@@ -1,34 +1,289 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* App-specific styles - BookShelf Hub */
+
+/* Landing page hero */
+.landing-hero {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+.landing-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('https://images.unsplash.com/photo-1641927420960-8059f26993d9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwxfHxteXN0ZXJpb3VzJTIwbGlicmFyeSUyMG5pZ2h0JTIwYWVzdGhldGljfGVufDB8fHxibHVlfDE3NjY1MTc0Nzd8MA&ixlib=rb-4.1.0&q=85');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.3;
+  z-index: 0;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.landing-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(2, 6, 23, 0.3) 0%, #020617 90%);
+  z-index: 1;
 }
 
-.App-link {
-    color: #61dafb;
+.landing-content {
+  position: relative;
+  z-index: 2;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+/* Book card */
+.book-card {
+  aspect-ratio: 2/3;
+  background-color: #0F172A;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid #1E293B;
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.book-card:hover {
+  transform: scale(1.02);
+  border-color: rgba(20, 184, 166, 0.5);
+  box-shadow: 0 10px 30px -10px rgba(20, 184, 166, 0.3);
+}
+
+.book-card-content {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1rem;
+  background: linear-gradient(to top, #020617 0%, rgba(2, 6, 23, 0.9) 50%, transparent 100%);
+  transform: translateY(8px);
+  transition: transform 0.3s ease;
+}
+
+.book-card:hover .book-card-content {
+  transform: translateY(0);
+}
+
+/* Star rating */
+.star-rating {
+  display: inline-flex;
+  gap: 0.125rem;
+}
+
+.star {
+  cursor: pointer;
+  transition: transform 0.15s ease;
+  color: #64748B;
+}
+
+.star:hover {
+  transform: scale(1.15);
+}
+
+.star.filled {
+  color: #14B8A6;
+}
+
+.star.half-filled {
+  position: relative;
+}
+
+.star.half-filled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  overflow: hidden;
+}
+
+/* Tabs */
+.shelf-tabs {
+  background: rgba(15, 23, 42, 0.5);
+  padding: 0.25rem;
+  border-radius: 9999px;
+  border: 1px solid #1E293B;
+  display: inline-flex;
+}
+
+.shelf-tab {
+  padding: 0.5rem 1.5rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  color: #94A3B8;
+}
+
+.shelf-tab:hover {
+  color: #F8FAFC;
+}
+
+.shelf-tab.active {
+  background-color: #14B8A6;
+  color: #020617;
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+}
+
+/* Auth pages */
+.auth-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background-color: #020617;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: #0F172A;
+  border: 1px solid #1E293B;
+  border-radius: 1rem;
+  padding: 2.5rem;
+}
+
+/* Dashboard layout */
+.dashboard-layout {
+  min-height: 100vh;
+  background-color: #020617;
+}
+
+.dashboard-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+/* Stat card */
+.stat-card {
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid #1E293B;
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  backdrop-filter: blur(12px);
+}
+
+.stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2rem;
+  font-weight: 400;
+  color: #F8FAFC;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Profile page */
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 0;
+}
+
+.profile-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 3px solid #14B8A6;
+  overflow: hidden;
+}
+
+/* Search input */
+.search-input {
+  background: #0F172A;
+  border: 1px solid #1E293B;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  padding-left: 2.75rem;
+  color: #F8FAFC;
+  width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-input:focus {
+  border-color: #14B8A6;
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.2);
+  outline: none;
+}
+
+.search-input::placeholder {
+  color: #64748B;
+}
+
+/* Placeholder book cover */
+.placeholder-cover {
+  background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748B;
+}
+
+/* Activity list */
+.activity-item {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid #1E293B;
+  transition: background-color 0.2s ease;
+}
+
+.activity-item:hover {
+  background-color: rgba(30, 41, 59, 0.3);
+}
+
+.activity-item:last-child {
+  border-bottom: none;
+}
+
+/* Modal overlay */
+.modal-overlay {
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(4px);
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #64748B;
+}
+
+/* Navbar */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid #1E293B;
+}
+
+.navbar-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Loading spinner */
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #1E293B;
+  border-top-color: #14B8A6;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
